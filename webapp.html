@@ -38,7 +38,7 @@ video{display:block;max-width:100%;max-height:55vh}#ad{position:absolute;touch-a
 <script>
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
 const $=id=>document.getElementById(id),v=$('vid');
-let S={banners:[],pauses:[]},sel=-1,timer,saveT,shown=null,done=new Set,playing=false,result;
+let S={banners:[],pauses:[]},sel=-1,timer,saveT,shown=null,dragged=0,done=new Set,playing=false,result;
 const say=t=>$('msg').textContent=t;
 async function api(url,o={}){o.headers={'X-Init-Data':tg?.initData||'',...o.headers};const r=await fetch(url,o),j=await r.json().catch(()=>({}));if(!r.ok){say(typeof j.detail=='string'?j.detail:'Ошибка '+r.status);throw 0}return j}
 function upload(url,file){return new Promise(ok=>{const x=new XMLHttpRequest,f=new FormData;f.append('file',file);x.open('POST',url);x.setRequestHeader('X-Init-Data',tg?.initData||'');
@@ -56,7 +56,7 @@ function timeline(){if(!S.video)return;const l=$('line');l.querySelectorAll('.pa
 S.pauses.forEach((p,i)=>{const e=document.createElement('div');e.className='pause'+(i==sel?' on':'');e.style.left=(p.t+before(p.t))/total()*100+'%';e.style.width=p.d/total()*100+'%';
 e.onpointerdown=ev=>{ev.stopPropagation();stop();sel=i;const x0=ev.clientX,t0=p.t,k=total()/l.clientWidth;
 onpointermove=m=>{p.t=Math.min(Math.max(t0+(m.clientX-x0)*k,0),S.video.duration-.1);v.currentTime=p.t;timeline()};
-onpointerup=onpointercancel=()=>{onpointermove=onpointerup=onpointercancel=null;S.pauses.sort((a,b)=>a.t-b.t);sel=S.pauses.indexOf(p);changed()};v.currentTime=p.t;timeline()};l.append(e)});
+onpointerup=onpointercancel=()=>{dragged=Date.now();onpointermove=onpointerup=onpointercancel=null;S.pauses.sort((a,b)=>a.t-b.t);sel=S.pauses.indexOf(p);changed()};v.currentTime=p.t;timeline()};l.append(e)});
 const p=S.pauses[sel];$('set').hidden=!p;if(p){for(const k of['t','d','w','slot'])$(k).value=p[k];$('t').max=S.video.duration-.1;$('t').value=p.t;$('dv').textContent=p.d}show(p)}
 function show(p){const a=$('ad'),u=p&&S.banners[p.slot];a.style.display=u?'block':'none';if(u){if(a.getAttribute('src')!=u)a.src=u;Object.assign(a.style,{left:p.x*100+'%',top:p.y*100+'%',width:p.w*100+'%'})}}
 const save=()=>api('/api/pauses',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(S.pauses)});
@@ -74,7 +74,7 @@ if(p){done.add(p);v.pause();v.currentTime=p.t;show(p);shown=p;const start=perfor
 head(v.currentTime+before(v.currentTime));if(v.ended)return stop();requestAnimationFrame(tick)}
 function head(s){$('head').style.left=s/total()*100+'%';$('time').textContent=s.toFixed(1)+' / '+total().toFixed(1)+' с'}
 $('play').onclick=()=>{if(playing){stop();return timeline()}playing=true;done=new Set;v.currentTime=0;show();$('play').textContent='Стоп';v.play().then(tick,stop)};
-$('line').onclick=e=>{if(e.target!=$('line'))return;stop();const l=$('line').getBoundingClientRect();let s=(e.clientX-l.left)/l.width*total();for(const p of S.pauses)if(s>p.t)s=Math.max(p.t,s-p.d);v.currentTime=s;sel=-1;timeline()};
+$('line').onclick=e=>{if(e.target!=$('line')||Date.now()-dragged<400)return;stop();const l=$('line').getBoundingClientRect();let s=(e.clientX-l.left)/l.width*total();for(const p of S.pauses)if(s>p.t)s=Math.max(p.t,s-p.d);v.currentTime=s;sel=-1;timeline()};
 v.ontimeupdate=()=>{if(!playing&&S.video)head(v.currentTime+before(v.currentTime))};
 $('vfile').onchange=e=>{stop();e.target.files[0]&&upload('/api/video',e.target.files[0]);e.target.value=''};
 async function poll(){const j=await api('/api/job');$('bar').hidden=j.status!='run';$('bar').value=j.percent||0;$('make').disabled=j.status=='run';
